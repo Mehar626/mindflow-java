@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mindflow (Java) — Thought Organizer &amp; Autonomous Engine</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand" onclick="navigate('home')">
+        <span class="brand-icon">🧠</span>
+        <div>
+          <h1>Mindflow</h1>
+          <span class="brand-sub">Java Spring Boot + TF-IDF ML Engine</span>
+        </div>
+      </div>
+
+      <div class="search-wrap">
+        <input id="searchInput" type="text" placeholder="Search thoughts, folders, or tasks (⌘K)..." />
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn btn-primary" onclick="openCaptureModal()">
+          <span>✨</span> Brain-Dump (N)
+        </button>
+        <button class="btn btn-ghost" onclick="openSettingsModal()" title="Settings">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="main-layout">
+      <!-- Sidebar Navigation -->
+      <aside class="sidebar">
+        <nav class="nav-list">
+          <button class="nav-item active" data-view="home" onclick="navigate('home')">📁 Home Folders</button>
+          <button class="nav-item" data-view="daily" onclick="navigate('daily')">☀️ Daily Planner</button>
+          <button class="nav-item" data-view="weekly" onclick="navigate('weekly')">📅 Weekly Planner</button>
+          <button class="nav-item" data-view="calendar" onclick="navigate('calendar')">🗓️ Calendar Tray</button>
+          <button class="nav-item" data-view="reminders" onclick="navigate('reminders')">⏰ Reminders Hub</button>
+          <button class="nav-item" data-view="habits" onclick="navigate('habits')">🔥 Habits Tracker</button>
+          <button class="nav-item" data-view="archival" onclick="navigate('archival')">📦 Archival Desk</button>
+        </nav>
+
+        <div class="ml-status-card" id="mlStatusCard">
+          <div class="ml-badge">ML Engine Active</div>
+          <div id="mlStatusText" class="ml-meta">Loading model info...</div>
+        </div>
+      </aside>
+
+      <!-- Workspace Content -->
+      <main id="workspace" class="workspace"></main>
+    </div>
+  </div>
+
+  <!-- Brain-Dump Capture Modal -->
+  <div id="captureModal" class="modal-backdrop hidden">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2>✨ Brain-Dump Capture</h2>
+        <button class="icon-btn" onclick="closeCaptureModal()">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">Speak or type everything on your mind. Java NLP + TF-IDF ML will segment, classify, and plan reminders.</p>
+        <div class="capture-input-row">
+          <textarea id="captureTextarea" rows="4" placeholder="e.g. Hey I need to hydrate myself, talk to mom today, order dinner by 8.30, finish assignment by 10 pm, and apply for intern by 9 am tomorrow"></textarea>
+        </div>
+        <div class="capture-controls">
+          <button class="btn btn-secondary" id="voiceBtn" onclick="toggleVoiceCapture()">🎤 Voice Input</button>
+          <button class="btn btn-primary" onclick="runParsePreview()">⚡ Analyze with Java ML</button>
+        </div>
+        <div id="parsePreviewContainer" class="parse-preview hidden">
+          <h3>Parsed Atomic Items (<span id="parseCount">0</span>)</h3>
+          <div id="parsePreviewList" class="parse-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="closeCaptureModal()">Cancel</button>
+        <button class="btn btn-primary" id="saveBatchBtn" onclick="saveParsedBatch()" disabled>Save All to Folders</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Item Edit Modal -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="editModalTitle">Edit Item</h2>
+        <button class="icon-btn" onclick="closeEditModal()">✕</button>
+      </div>
+      <form id="editForm" class="modal-body" onsubmit="saveEditItem(event)">
+        <input type="hidden" id="editItemId" />
+        <label>Title
+          <input type="text" id="editTitle" required />
+        </label>
+        <div class="form-row">
+          <label>Folder
+            <select id="editFolder"></select>
+          </label>
+          <label>Type
+            <select id="editType">
+              <option value="deadline">Deadline</option>
+              <option value="event">Event</option>
+              <option value="follow_up">Follow-up</option>
+              <option value="habit">Habit</option>
+              <option value="goal">Goal</option>
+              <option value="note">Note</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Priority
+            <select id="editPriority">
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </label>
+          <label>Due Date &amp; Time
+            <input type="datetime-local" id="editDueAt" />
+          </label>
+        </div>
+        <label>Notes
+          <textarea id="editNotes" rows="3"></textarea>
+        </label>
+        <div class="checkbox-row">
+          <label class="inline-check"><input type="checkbox" id="editSticky" /> Sticky escalating alert</label>
+          <label class="inline-check"><input type="checkbox" id="editWakeMe" /> Wake me (override quiet hours)</label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" id="deleteItemBtn" onclick="deleteCurrentItem()">Delete</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn btn-ghost" onclick="closeEditModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>⚙️ Mindflow Settings</h2>
+        <button class="icon-btn" onclick="closeSettingsModal()">✕</button>
+      </div>
+      <form id="settingsForm" class="modal-body" onsubmit="saveSettingsForm(event)">
+        <div class="form-row">
+          <label>Quiet Hours Start
+            <input type="time" id="setQuietStart" />
+          </label>
+          <label>Quiet Hours End
+            <input type="time" id="setQuietEnd" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Wake Time (Habits)
+            <input type="time" id="setWakeTime" />
+          </label>
+          <label>Sleep Time (Habits)
+            <input type="time" id="setSleepTime" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Family Slot
+            <input type="time" id="setSlotFamily" />
+          </label>
+          <label>Work Slot
+            <input type="time" id="setSlotWork" />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Default Snooze (min)
+            <input type="number" id="setSnoozeMin" min="1" max="120" />
+          </label>
+          <label>Theme
+            <select id="setTheme">
+              <option value="light">Light Desk</option>
+              <option value="chalkboard">Chalkboard Dark</option>
+            </select>
+          </label>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-danger" onclick="resetSeedData()">Reset Seed Data</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn btn-ghost" onclick="closeSettingsModal()">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Settings</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sticky Alert Overlay -->
+  <div id="stickyOverlay" class="sticky-overlay hidden">
+    <div class="sticky-card">
+      <div class="sticky-badge">🔔 STICKY REMINDER</div>
+      <h2 id="stickyTitle">Task Due</h2>
+      <p id="stickyMeta"></p>
+      <div class="sticky-actions">
+        <button class="btn btn-success" onclick="completeStickyAlert()">✓ Mark Done</button>
+        <button class="btn btn-secondary" onclick="snoozeStickyAlert()">💤 Snooze 10m</button>
+        <button class="btn btn-ghost" onclick="dismissStickyAlert()">Dismiss</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>
